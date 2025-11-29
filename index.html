@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestion Clinique - Single File App</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --accent: #6ec1ff;
+      --accent-2:#2b8fef;
+      --card-bg: rgba(255,255,255,0.85);
+    }
+    body{
+      background: linear-gradient(135deg, #1c6c94 0%, #e6cde8 50%, #7b8ec9 100%);
+      min-height:100vh;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    .app-shell{
+      max-width:1200px;
+      margin:24px auto;
+      padding:20px;
+    }
+    .brand{
+      display:flex;align-items:center;gap:10px;
+    }
+    .card.glassy{
+      background: var(--card-bg);
+      border:none;
+      box-shadow: 0 6px 18px rgba(30,50,100,0.06);
+      border-radius:14px;
+    }
+    .btn-accent{ background:var(--accent-2); color:white; border:none; }
+    .table-wrap{ max-height:360px; overflow:auto; }
+    .small-muted{ font-size:.85rem; color:#666; }
+    .stat-box{ border-radius:12px; padding:14px; }
+    /* small screens */
+    @media (max-width:767px){
+      .app-shell{ padding:10px; margin:8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="brand">
+        <div style="width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:20px">CL</div>
+        <div>
+          <h4 class="mb-0">Gestion Clinique</h4>
+          <div class="small-muted">Application locale — données sauvegardées dans localStorage</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" id="exportBtn"><i class="bi bi-download"></i> Export JSON</button>
+        <label class="btn btn-outline-secondary mb-0">
+          <i class="bi bi-upload"></i> Import
+          <input type="file" id="importFile" accept="application/json" hidden>
+        </label>
+        <button class="btn btn-accent" data-bs-toggle="modal" data-bs-target="#helpModal"><i class="bi bi-info-circle"></i></button>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Left column: forms & lists -->
+      <div class="col-lg-7">
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="card glassy p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0">Actions rapides</h5>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#patientModal"><i class="bi bi-person-plus"></i> Nouveau patient</button>
+                  <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#medecinModal"><i class="bi bi-person-badge"></i> Nouveau médecin</button>
+                  <button class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#rdvModal"><i class="bi bi-calendar-plus"></i> Nouveau RDV</button>
+                </div>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <input id="globalSearch" class="form-control" placeholder="Recherche patients / médecins / rdv..." />
+                </div>
+                <div class="col-md-6 text-md-end">
+                  <div class="small-muted">Total Patients: <span id="totalPatients">0</span> • Total RDV: <span id="totalRdvs">0</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Patients list -->
+          <div class="col-12">
+            <div class="card glassy p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0">Patients</h6>
+                <div class="small-muted">Gérer les dossiers patients</div>
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th>Nom</th>
+                      <th>Né(e)</th>
+                      <th>Téléphone</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="patientsTbody">
+                    <!-- dynamically filled -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Medecins list -->
+          <div class="col-12">
+            <div class="card glassy p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0">Médecins</h6>
+                <div class="small-muted">Spécialités et disponibilité</div>
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th>Nom</th>
+                      <th>Spécialité</th>
+                      <th>Tel</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="medecinsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Right column: stats & rdv -->
+      <div class="col-lg-5">
+        <div class="card glassy p-3 mb-3">
+          <h6>Tableau de bord</h6>
+          <div class="d-flex gap-2 mt-2">
+            <div class="stat-box flex-fill bg-white p-3">
+              <div class="small-muted">Patients</div>
+              <div class="h4 mb-0" id="statPatients">0</div>
+            </div>
+            <div class="stat-box flex-fill bg-white p-3">
+              <div class="small-muted">Rendez-vous</div>
+              <div class="h4 mb-0" id="statRdvs">0</div>
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <canvas id="trendChart" height="160"></canvas>
+          </div>
+        </div>
+
+        <div class="card glassy p-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Prochains rendez-vous</h6>
+            <button class="btn btn-sm btn-outline-secondary" id="clearPastBtn"><i class="bi bi-clock"></i> Supprimer passés</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th>Patient</th><th>Médecin</th><th>Date</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rdvTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- MODALS -->
+
+    <!-- Patient Modal -->
+    <div class="modal fade" id="patientModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <form class="modal-content" id="patientForm">
+          <div class="modal-header">
+            <h5 class="modal-title">Nouveau patient</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="patientId">
+            <div class="mb-2">
+              <label class="form-label">Nom complet</label>
+              <input id="patientName" class="form-control" required />
+            </div>
+            <div class="mb-2 row">
+              <div class="col">
+                <label class="form-label">Date de naissance</label>
+                <input id="patientDob" type="date" class="form-control" />
+              </div>
+              <div class="col">
+                <label class="form-label">Téléphone</label>
+                <input id="patientPhone" class="form-control" />
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Notes (allergies, antécédents)</label>
+              <textarea id="patientNotes" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn btn-primary" type="submit">Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Medecin Modal -->
+    <div class="modal fade" id="medecinModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <form class="modal-content" id="medecinForm">
+          <div class="modal-header">
+            <h5 class="modal-title">Nouveau médecin</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="medecinId">
+            <div class="mb-2">
+              <label class="form-label">Nom complet</label>
+              <input id="medecinName" class="form-control" required />
+            </div>
+            <div class="mb-2 row">
+              <div class="col">
+                <label class="form-label">Spécialité</label>
+                <input id="medecinSpec" class="form-control" />
+              </div>
+              <div class="col">
+                <label class="form-label">Téléphone</label>
+                <input id="medecinPhone" class="form-control" />
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Notes</label>
+              <textarea id="medecinNotes" class="form-control" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn btn-success" type="submit">Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- RDV Modal -->
+    <div class="modal fade" id="rdvModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <form class="modal-content" id="rdvForm">
+          <div class="modal-header">
+            <h5 class="modal-title">Nouveau rendez-vous</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="rdvId">
+            <div class="mb-2">
+              <label class="form-label">Patient</label>
+              <select id="rdvPatient" class="form-select" required></select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Médecin</label>
+              <select id="rdvMed" class="form-select" required></select>
+            </div>
+            <div class="mb-2 row">
+              <div class="col">
+                <label class="form-label">Date</label>
+                <input id="rdvDate" type="date" class="form-control" required />
+              </div>
+              <div class="col">
+                <label class="form-label">Heure</label>
+                <input id="rdvTime" type="time" class="form-control" required />
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Motif</label>
+              <input id="rdvReason" class="form-control" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+            <button class="btn btn-warning" type="submit">Enregistrer RDV</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div class="modal fade" id="helpModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content p-3">
+          <div class="modal-header">
+            <h5 class="modal-title">Aide rapide</h5>
+            <button class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <ul>
+              <li>Utilise les boutons en haut pour ajouter patients/médecins/rendez-vous.</li>
+              <li>Toutes les données sont stockées localement dans ton navigateur (localStorage).</li>
+              <li>Tu peux exporter/importer les données au format JSON.</li>
+              <li>Les modals se ferment automatiquement après soumission.</li>
+            </ul>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-accent" data-bs-dismiss="modal">Super, compris</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    /*************************************************************************
+     * Single-file Clinic Management App
+     * - localStorage key: clinicData
+     * - structure: { patients: [], medecins: [], rdvs: [] }
+     *************************************************************************/
+
+    const STORAGE_KEY = "clinicData_v1";
+
+    // default empty structure
+    const defaultData = { patients: [], medecins: [], rdvs: [] };
+
+    // Utilities
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+    const qs = s => document.querySelector(s);
+    const qsa = s => Array.from(document.querySelectorAll(s));
+
+    // Load / Save
+    function loadData(){
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return JSON.parse(JSON.stringify(defaultData));
+        return JSON.parse(raw);
+      } catch(e){
+        console.error("Erreur lecture localStorage", e);
+        return JSON.parse(JSON.stringify(defaultData));
+      }
+    }
+    function saveData(d){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+      refreshUI();
+    }
+
+    // Global app state
+    let store = loadData();
+
+    // Chart
+    let trendChart = null;
+    function createTrendChart(labels, data){
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if(trendChart) trendChart.destroy();
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'RDV par mois',
+            data,
+            tension: 0.3,
+            fill: true,
+            backgroundColor: 'rgba(46,139,255,0.12)',
+            borderColor: 'rgba(46,139,255,0.9)',
+            pointRadius: 3
+          }]
+        },
+        options: {
+          responsive:true,
+          plugins: { legend: { display: false } },
+          scales: { x: { display:true }, y: { beginAtZero:true, precision:0 } }
+        }
+      });
+    }
+
+    // Render functions
+    function renderPatients(filter=""){
+      const tbody = qs('#patientsTbody');
+      tbody.innerHTML = "";
+      const list = store.patients.filter(p => {
+        if(!filter) return true;
+        const s = (p.name + " " + (p.phone||"") + " " + (p.notes||"")).toLowerCase();
+        return s.includes(filter.toLowerCase());
+      });
+      list.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(p.name)}</strong></td>
+          <td>${p.dob || ''}</td>
+          <td>${p.phone || ''}</td>
+          <td>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline-primary btn-edit-patient" data-id="${p.id}"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-outline-danger btn-del-patient" data-id="${p.id}"><i class="bi bi-trash"></i></button>
+              <button class="btn btn-sm btn-outline-secondary btn-new-rdv" data-id="${p.id}"><i class="bi bi-calendar-plus"></i></button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderMedecins(filter=""){
+      const tbody = qs('#medecinsTbody');
+      tbody.innerHTML = "";
+      const list = store.medecins.filter(m => {
+        if(!filter) return true;
+        const s = (m.name + " " + (m.spec||"") + " " + (m.phone||"")).toLowerCase();
+        return s.includes(filter.toLowerCase());
+      });
+      list.forEach(m => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(m.name)}</strong></td>
+          <td>${escapeHtml(m.spec||'')}</td>
+          <td>${escapeHtml(m.phone||'')}</td>
+          <td>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline-success btn-edit-med" data-id="${m.id}"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-outline-danger btn-del-med" data-id="${m.id}"><i class="bi bi-trash"></i></button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderRdvs(filter=""){
+      const tbody = qs('#rdvTbody');
+      tbody.innerHTML = "";
+      const list = store.rdvs.slice().sort((a,b)=> new Date(a.date+" "+a.time) - new Date(b.date+" "+b.time));
+      const now = new Date();
+      const filtered = list.filter(r => {
+        if(!filter) return true;
+        const p = findPatient(r.patientId);
+        const m = findMedecin(r.medecinId);
+        const s = ( (p? p.name : '') + ' ' + (m? m.name : '') + ' ' + (r.reason||'') ).toLowerCase();
+        return s.includes(filter.toLowerCase());
+      });
+      filtered.forEach(r => {
+        const p = findPatient(r.patientId);
+        const m = findMedecin(r.medecinId);
+        const dt = new Date(r.date + "T" + r.time);
+        const isPast = dt < now;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${p? escapeHtml(p.name) : '<em>Patient supprimé</em>'}</td>
+          <td>${m? escapeHtml(m.name) : '<em>Médecin supprimé</em>'}</td>
+          <td>${r.date} ${r.time}</td>
+          <td>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline-primary btn-edit-rdv" data-id="${r.id}"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-outline-danger btn-del-rdv" data-id="${r.id}"><i class="bi bi-trash"></i></button>
+              <button class="btn btn-sm btn-outline-secondary btn-toggle-past" data-id="${r.id}">${isPast? '<i class="bi bi-clock-history"></i>':'<i class="bi bi-clock"></i>'}</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function refreshUI(){
+      // update counts
+      qs('#totalPatients').textContent = store.patients.length;
+      qs('#totalRdvs').textContent = store.rdvs.length;
+      qs('#statPatients').textContent = store.patients.length;
+      qs('#statRdvs').textContent = store.rdvs.length;
+
+      // render lists
+      const q = qs('#globalSearch').value.trim();
+      renderPatients(q);
+      renderMedecins(q);
+      renderRdvs(q);
+
+      // populate select lists
+      const pSel = qs('#rdvPatient');
+      const mSel = qs('#rdvMed');
+      pSel.innerHTML = '<option value="">-- choisir patient --</option>';
+      store.patients.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id; opt.textContent = p.name;
+        pSel.appendChild(opt);
+      });
+      mSel.innerHTML = '<option value="">-- choisir médecin --</option>';
+      store.medecins.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id; opt.textContent = m.name + (m.spec ? ' — ' + m.spec : '');
+        mSel.appendChild(opt);
+      });
+
+      // stats chart: RDV per past 6 months
+      const months = [];
+      const counts = [];
+      const now = new Date();
+      for(let i=5;i>=0;i--){
+        const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+        const key = d.toLocaleString('fr-FR',{month:'short', year:'numeric'});
+        months.push(key);
+        counts.push(0);
+      }
+      store.rdvs.forEach(r => {
+        const dt = new Date(r.date + "T" + r.time);
+        const idx = months.findIndex((m,i)=>{
+          const d = new Date(now.getFullYear(), now.getMonth()-5 + i, 1);
+          return (d.getMonth() === dt.getMonth() && d.getFullYear() === dt.getFullYear());
+        });
+        if(idx>=0) counts[idx]++;
+      });
+      createTrendChart(months, counts);
+
+      // attach dynamic listeners
+      attachRowListeners();
+    }
+
+    // Row action listeners (delegated)
+    function attachRowListeners(){
+      // patients edit / delete / new rdv
+      qsa('.btn-edit-patient').forEach(b=> b.onclick = (e)=>{
+        const id = b.dataset.id;
+        const p = findPatient(id);
+        if(!p) return alert("Patient introuvable");
+        // fill modal
+        qs('#patientId').value = p.id;
+        qs('#patientName').value = p.name;
+        qs('#patientDob').value = p.dob || '';
+        qs('#patientPhone').value = p.phone || '';
+        qs('#patientNotes').value = p.notes || '';
+        const modal = new bootstrap.Modal(qs('#patientModal'));
+        modal.show();
+      });
+      qsa('.btn-del-patient').forEach(b=> b.onclick = (e)=>{
+        const id = b.dataset.id;
+        if(!confirm("Supprimer ce patient ? Cette action supprime aussi ses RDV.")) return;
+        // remove patient and its rdvs
+        store.patients = store.patients.filter(x=> x.id !== id);
+        store.rdvs = store.rdvs.filter(r=> r.patientId !== id);
+        saveData(store);
+      });
+      qsa('.btn-new-rdv').forEach(b=> b.onclick = (e)=>{
+        const pid = b.dataset.id;
+        // open rdv modal with patient preselected
+        qs('#rdvId').value = '';
+        qs('#rdvPatient').value = pid;
+        qs('#rdvMed').value = store.medecins.length ? store.medecins[0].id : '';
+        qs('#rdvDate').value = '';
+        qs('#rdvTime').value = '';
+        qs('#rdvReason').value = '';
+        new bootstrap.Modal(qs('#rdvModal')).show();
+      });
+
+      // medecins
+      qsa('.btn-edit-med').forEach(b=> b.onclick = ()=>{
+        const id = b.dataset.id;
+        const m = findMedecin(id);
+        if(!m) return alert("Médecin introuvable");
+        qs('#medecinId').value = m.id;
+        qs('#medecinName').value = m.name;
+        qs('#medecinSpec').value = m.spec || '';
+        qs('#medecinPhone').value = m.phone || '';
+        qs('#medecinNotes').value = m.notes || '';
+        new bootstrap.Modal(qs('#medecinModal')).show();
+      });
+      qsa('.btn-del-med').forEach(b=> b.onclick = ()=>{
+        const id = b.dataset.id;
+        if(!confirm("Supprimer ce médecin ? Ses RDV seront aussi supprimés.")) return;
+        store.medecins = store.medecins.filter(x => x.id !== id);
+        store.rdvs = store.rdvs.filter(r => r.medecinId !== id);
+        saveData(store);
+      });
+
+      // rdv
+      qsa('.btn-edit-rdv').forEach(b=> b.onclick = ()=>{
+        const id = b.dataset.id;
+        const r = store.rdvs.find(x => x.id === id);
+        if(!r) return alert("RDV introuvable");
+        qs('#rdvId').value = r.id;
+        qs('#rdvPatient').value = r.patientId || '';
+        qs('#rdvMed').value = r.medecinId || '';
+        qs('#rdvDate').value = r.date || '';
+        qs('#rdvTime').value = r.time || '';
+        qs('#rdvReason').value = r.reason || '';
+        new bootstrap.Modal(qs('#rdvModal')).show();
+      });
+      qsa('.btn-del-rdv').forEach(b=> b.onclick = ()=>{
+        const id = b.dataset.id;
+        if(!confirm("Supprimer ce rendez-vous ?")) return;
+        store.rdvs = store.rdvs.filter(x => x.id !== id);
+        saveData(store);
+      });
+      qsa('.btn-toggle-past').forEach(b=> b.onclick = ()=>{
+        const id = b.dataset.id;
+        // this button currently does nothing but could mark as done / past
+        alert("Fonctionnalité: marquer comme effectuée / passée à ajouter si besoin.");
+      });
+    }
+
+    // Find helpers
+    function findPatient(id){ return store.patients.find(p=> p.id === id); }
+    function findMedecin(id){ return store.medecins.find(m=> m.id === id); }
+
+    // Form handlers
+    // Patients
+    qs('#patientForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const id = qs('#patientId').value || uid();
+      const data = {
+        id,
+        name: qs('#patientName').value.trim(),
+        dob: qs('#patientDob').value,
+        phone: qs('#patientPhone').value.trim(),
+        notes: qs('#patientNotes').value.trim()
+      };
+      // validate
+      if(!data.name) return alert("Nom du patient requis");
+      const idx = store.patients.findIndex(p=> p.id === id);
+      if(idx>=0) store.patients[idx] = data;
+      else store.patients.push(data);
+      saveData(store);
+      // close modal programmatically & reset form
+      const modalEl = qs('#patientModal');
+      bootstrap.Modal.getInstance(modalEl).hide();
+      qs('#patientForm').reset();
+      qs('#patientId').value = '';
+    });
+
+    // Medecins
+    qs('#medecinForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const id = qs('#medecinId').value || uid();
+      const data = {
+        id,
+        name: qs('#medecinName').value.trim(),
+        spec: qs('#medecinSpec').value.trim(),
+        phone: qs('#medecinPhone').value.trim(),
+        notes: qs('#medecinNotes').value.trim()
+      };
+      if(!data.name) return alert("Nom du médecin requis");
+      const idx = store.medecins.findIndex(m=> m.id === id);
+      if(idx>=0) store.medecins[idx] = data;
+      else store.medecins.push(data);
+      saveData(store);
+      const modalEl = qs('#medecinModal');
+      bootstrap.Modal.getInstance(modalEl).hide();
+      qs('#medecinForm').reset();
+      qs('#medecinId').value = '';
+    });
+
+    // RDV
+    qs('#rdvForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const id = qs('#rdvId').value || uid();
+      const data = {
+        id,
+        patientId: qs('#rdvPatient').value,
+        medecinId: qs('#rdvMed').value,
+        date: qs('#rdvDate').value,
+        time: qs('#rdvTime').value,
+        reason: qs('#rdvReason').value.trim()
+      };
+      if(!data.patientId || !data.medecinId || !data.date || !data.time) return alert("Patient, médecin, date et heure sont requis");
+      const idx = store.rdvs.findIndex(r=> r.id === id);
+      if(idx>=0) store.rdvs[idx] = data;
+      else store.rdvs.push(data);
+      saveData(store);
+      // close modal & reset
+      const modalEl = qs('#rdvModal');
+      bootstrap.Modal.getInstance(modalEl).hide();
+      qs('#rdvForm').reset();
+      qs('#rdvId').value = '';
+    });
+
+    // Search
+    qs('#globalSearch').addEventListener('input', ()=>{
+      refreshUI();
+    });
+
+    // Export / Import
+    qs('#exportBtn').addEventListener('click', ()=>{
+      const dataStr = JSON.stringify(store, null, 2);
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'clinic-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    qs('#importFile').addEventListener('change', e=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const obj = JSON.parse(ev.target.result);
+          if(obj && typeof obj === 'object' && ('patients' in obj || 'medecins' in obj || 'rdvs' in obj)){
+            // merge gently: we replace current store with imported
+            if(confirm("Importer les données et remplacer l'existantes ? Annuler pour fusionner.")){
+              store = {
+                patients: obj.patients || [],
+                medecins: obj.medecins || [],
+                rdvs: obj.rdvs || []
+              };
+            } else {
+              // merge: append items with new ids
+              obj.patients && obj.patients.forEach(p => { p.id = p.id || uid(); store.patients.push(p); });
+              obj.medecins && obj.medecins.forEach(m => { m.id = m.id || uid(); store.medecins.push(m); });
+              obj.rdvs && obj.rdvs.forEach(r => { r.id = r.id || uid(); store.rdvs.push(r); });
+            }
+            saveData(store);
+            alert("Import terminé.");
+          } else throw new Error("Format JSON inattendu");
+        } catch(err){
+          alert("Erreur lors de l'import: " + err.message);
+        }
+      };
+      reader.readAsText(f);
+      e.target.value = "";
+    });
+
+    // Clear past RDV
+    qs('#clearPastBtn').addEventListener('click', ()=>{
+      if(!confirm("Supprimer tous les rendez-vous passés ?")) return;
+      const now = new Date();
+      store.rdvs = store.rdvs.filter(r => new Date(r.date + "T" + r.time) >= now);
+      saveData(store);
+    });
+
+    // Escape html utility
+    function escapeHtml(unsafe) {
+      if(unsafe === undefined || unsafe === null) return '';
+      return (''+unsafe).replace(/[&<>"'`=\/]/g, function(s) {
+        return {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+          '/': '&#x2F;',
+          '`': '&#x60;',
+          '=': '&#x3D;'
+        }[s];
+      });
+    }
+
+    // Init: first run
+    function init(){
+      // ensure store structure
+      store = Object.assign(JSON.parse(JSON.stringify(defaultData)), store);
+
+      // quick UI refresh
+      refreshUI();
+
+      // keyboard shortcut N = new patient
+      document.addEventListener('keydown', e=>{
+        if(e.key.toLowerCase() === 'n' && e.ctrlKey){
+          e.preventDefault();
+          new bootstrap.Modal(qs('#patientModal')).show();
+        }
+      });
+
+      // Example: remove accidental demo data if user wants; we keep empty by default
+    }
+
+    // start
+    init();
+
+    // Save on unload (redundant but safe)
+    window.addEventListener('beforeunload', ()=> saveData(store));
+
+  </script>
+</body>
+</html>
